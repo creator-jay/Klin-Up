@@ -1,7 +1,7 @@
-# Laundry Tracker
+# Klin Up
 Orders, cash and M-Pesa payments, expenses, losses and monthly profit for a small laundry.
 
-**Live:** https://creator-jay.github.io/laundry-tracker/ (press "Try the demo")
+**Live:** https://creator-jay.github.io/Klin-Up/ (press "Try the demo")
 
 Built with HTML, CSS, JavaScript and Supabase (Auth and Row Level Security). M-Pesa payments are recorded by hand; there is no Daraja API connection.
 
