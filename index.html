@@ -82,6 +82,11 @@ function render(){
   st.onchange=()=>run(()=>updateOrder(o,{status:st.value}));row.append(st);
   if(o.paid_method)row.append(el('b','Paid: '+o.paid_method));
   else for(const m of['cash','mpesa']){const b=el('button','Paid '+m);b.onclick=()=>{b.disabled=true;run(()=>updateOrder(o,{paid_method:m}))};row.append(b)}
+  if(o.status=='ready'&&o.phone){
+   const n=o.phone.replace(/\D/g,'').replace(/^0/,'254');
+   const a=el('a','WhatsApp: ready');a.target='_blank';a.rel='noopener';a.style.color='var(--brand)';
+   a.href='https://wa.me/'+n+'?text='+encodeURIComponent(`Hello ${o.customer}, your laundry is ready for collection.`+(o.paid_method?' It is already paid. Thank you!':` Amount due: ${ksh(o.price)}.`));
+   row.append(a)}
   return row}));
  $('records').replaceChildren(...rows.map(r=>{
   const row=el('div');row.className='row';
