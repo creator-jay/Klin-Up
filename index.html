@@ -13,6 +13,8 @@ button{background:var(--brand);border:0;color:#fff;cursor:pointer}
 .row{border-top:1px solid var(--line);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .row span{flex:1 1 200px}.row button,.row select{width:auto}
 [hidden]{display:none!important}
+#receipt{display:none}
+@media print{main{display:none}#receipt{display:block;max-width:280px;margin:auto;color:#000;background:#fff;font:14px monospace;white-space:pre-wrap}body{background:#fff}}
 </style></head><body><main>
 <h1>🧺 Laundry Tracker</h1><p id="msg" role="status"></p>
 <section id="login"><form id="loginForm">
@@ -31,7 +33,7 @@ button{background:var(--brand);border:0;color:#fff;cursor:pointer}
 <select name="method"><option value="cash">Cash</option><option value="mpesa">M-Pesa</option></select>
 <input name="date" type="date" required><input name="note" placeholder="Note"><button>Save</button></form></section>
 <section id="history"><h3>Records</h3><div id="records"></div></section>
-</div></main>
+</div></main><div id="receipt"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const URL_='https://vyupowsgqiiisjkytvhe.supabase.co', KEY='sb_publishable__mnp4O3kQ6s7_DnffnGxNw_XnVw3hV8';
@@ -87,6 +89,7 @@ function render(){
    const a=el('a','WhatsApp: ready');a.target='_blank';a.rel='noopener';a.style.color='var(--brand)';
    a.href='https://wa.me/'+n+'?text='+encodeURIComponent(`Hello ${o.customer}, your laundry is ready for collection.`+(o.paid_method?' It is already paid. Thank you!':` Amount due: ${ksh(o.price)}.`));
    row.append(a)}
+  const pr=el('button','Receipt');pr.onclick=()=>receipt(o);row.append(pr);
   return row}));
  $('records').replaceChildren(...rows.map(r=>{
   const row=el('div');row.className='row';
@@ -95,6 +98,14 @@ function render(){
   b.onclick=()=>{if(b.textContent=='Delete'){b.textContent='Tap to confirm';return}
    run(async()=>{if(demo){data.records=data.records.filter(y=>y!==r);store()}else check(await sb.from('records').delete().eq('id',r.id))})};
   row.append(b);return row}));
+}
+function receipt(o){
+ const when=o.created_at?new Date(o.created_at):new Date();
+ $('receipt').textContent=['LAUNDRY RECEIPT','',
+  'No: '+String(o.id).slice(0,8).toUpperCase(),'Date: '+when.toLocaleDateString('en-GB',{timeZone:'Africa/Nairobi'}),
+  'Customer: '+o.customer,'Items: '+(o.items||'laundry'),'Total: '+ksh(o.price),
+  o.paid_method?'PAID by '+(o.paid_method=='mpesa'?'M-Pesa':'cash'):'NOT PAID','','Thank you!'].join('\n');
+ window.print();
 }
 function show(){ $('login').hidden=true;$('app').hidden=false }
 async function enter(){
