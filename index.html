@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Laundry Tracker</title>
+<title>Klin Up</title>
 <style>
 :root{--bg:#f3f7fa;--card:#fff;--ink:#132a3a;--line:#d8e3ea;--brand:#0b7fa8;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#0f181f;--card:#18252f;--ink:#e8f1f6;--line:#2b3c49;color-scheme:dark}}
@@ -15,8 +15,27 @@ button{background:var(--brand);border:0;color:#fff;cursor:pointer}
 [hidden]{display:none!important}
 #receipt{display:none}
 @media print{main{display:none}#receipt{display:block;max-width:280px;margin:auto;color:#000;background:#fff;font:14px monospace;white-space:pre-wrap}body{background:#fff}}
+</style><link rel="icon" type="image/svg+xml" href="favicon.svg"><meta name="theme-color" content="#050507">
+<style>
+@media screen{
+:root{--bg:#050507;--card:rgba(255,255,255,.07);--ink:#fff;--line:rgba(255,255,255,.14);--brand:#38bdf8;color-scheme:dark;--spring:cubic-bezier(.34,1.4,.64,1)}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;background:radial-gradient(50% 35% at 90% 0,rgba(56,189,248,.28),transparent),radial-gradient(45% 35% at 0 60%,rgba(56,189,248,.14),transparent),var(--bg) fixed;min-height:100vh}
+main{padding:16px 16px calc(40px + env(safe-area-inset-bottom))}
+h1{display:flex;justify-content:center;margin:4px 0 20px}h1 img{height:52px;padding:6px 18px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+h3{margin:0 0 12px;font-size:19px;letter-spacing:-.02em}
+section{border-radius:28px;padding:20px;margin-bottom:16px;backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 16px 40px rgba(0,0,0,.45);animation:in .45s var(--spring) backwards}
+input,select,button{min-height:46px;border-radius:99px;padding:10px 16px;font-size:16px}
+input,select{background:rgba(0,0,0,.35)}option{background:#15161b}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+button{background:#fff;color:#050507;font-weight:600;transition:transform .25s var(--spring)}button:active{transform:scale(.93)}button:disabled{opacity:.5}
+#demo,#out{background:var(--card);color:#fff;border:1px solid var(--brand)}
+#stats p{margin:0;padding:14px;border-radius:22px;background:var(--card);border:1px solid var(--line)}#stats b{font-size:21px}
+.row a{color:#fff!important}
+}
+@keyframes in{from{opacity:0;transform:translateY(14px) scale(.98)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><main>
-<h1>🧺 Laundry Tracker</h1><p id="msg" role="status"></p>
+<h1><img src="logo.svg" alt="Klin Up"></h1><p id="msg" role="status"></p>
 <section id="login"><form id="loginForm">
 <input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required>
 <button>Sign in</button><button type="button" id="demo">Try the demo</button></form></section>
@@ -101,7 +120,7 @@ function render(){
 }
 function receipt(o){
  const when=o.created_at?new Date(o.created_at):new Date();
- $('receipt').textContent=['LAUNDRY RECEIPT','',
+ $('receipt').textContent=['KLIN UP RECEIPT','',
   'No: '+String(o.id).slice(0,8).toUpperCase(),'Date: '+when.toLocaleDateString('en-GB',{timeZone:'Africa/Nairobi'}),
   'Customer: '+o.customer,'Items: '+(o.items||'laundry'),'Total: '+ksh(o.price),
   o.paid_method?'PAID by '+(o.paid_method=='mpesa'?'M-Pesa':'cash'):'NOT PAID','','Thank you!'].join('\n');
