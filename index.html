@@ -51,7 +51,7 @@ button{background:#fff;color:#050507;font-weight:600;transition:transform .25s v
 <input name="cat" placeholder="Category (detergent, rent…)" required><input name="amount" type="number" min="1" placeholder="Amount (KSh)" required>
 <select name="method"><option value="cash">Cash</option><option value="mpesa">M-Pesa</option></select>
 <input name="date" type="date" required><input name="note" placeholder="Note"><button>Save</button></form></section>
-<section id="history"><h3>Records</h3><div id="records"></div></section>
+<section id="history"><h3>Records</h3><button type="button" id="download">Download records</button><div id="records"></div></section>
 </div></main><div id="receipt"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -83,7 +83,7 @@ async function add(table,row){
 }
 async function updateOrder(o,change){
  if(demo){
-  if(change.paid_method)data.records.unshift({id:uid(),type:'sale',cat:'Order',amount:o.price,method:change.paid_method,date:today(),note:o.customer});
+  if(change.paid_method)data.records.unshift({id:uid(),type:'sale',cat:'Order',order_id:o.id,amount:o.price,method:change.paid_method,date:today(),note:o.customer});
   Object.assign(o,change);store();
  }else check(await sb.from('orders').update(change).eq('id',o.id));
 }
@@ -109,6 +109,10 @@ function render(){
    a.href='https://wa.me/'+n+'?text='+encodeURIComponent(`Hello ${o.customer}, your laundry is ready for collection.`+(o.paid_method?' It is already paid. Thank you!':` Amount due: ${ksh(o.price)}.`));
    row.append(a)}
   const pr=el('button','Receipt');pr.onclick=()=>receipt(o);row.append(pr);
+  if(owner){const c=el('button','Cancel order');c.onclick=()=>{
+   if(c.textContent=='Cancel order'){c.textContent=o.paid_method?'Tap again: removes sale too':'Tap again to cancel';return}
+   c.disabled=true;run(async()=>{if(demo){data.orders=data.orders.filter(y=>y!==o);data.records=data.records.filter(r=>r.order_id!==o.id);store()}
+    else check(await sb.from('orders').delete().eq('id',o.id))})};row.append(c)}
   return row}));
  $('records').replaceChildren(...rows.map(r=>{
   const row=el('div');row.className='row';
@@ -126,6 +130,16 @@ function receipt(o){
   o.paid_method?'PAID by '+(o.paid_method=='mpesa'?'M-Pesa':'cash'):'NOT PAID','','Thank you!'].join('\n');
  window.print();
 }
+async function download(){
+ let all=data.records;
+ if(!demo){all=[];for(let i=0;;i+=1000){const page=check(await sb.from('records').select().order('date').order('id').range(i,i+999));all.push(...page);if(page.length<1000)break}}
+ const cell=v=>{let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+ const keys=['date','type','cat','amount','method','note'];
+ const csv=[['Date','Type','Category','Amount (KSh)','Method','Note'],...all.map(r=>keys.map(k=>r[k]))].map(r=>r.map(cell).join(',')).join('\r\n');
+ const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='klin-up-records-'+today()+'.csv';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('download').onclick=async()=>{try{say('');await download()}catch(e){say(e.message||'Download failed')}};
 function show(){ $('login').hidden=true;$('app').hidden=false }
 async function enter(){
  const user=check(await sb.auth.getUser()).user;
