@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Klin Up</title>
+<style>
+:root{--bg:#f3f7fa;--card:#fff;--ink:#132a3a;--line:#d8e3ea;--brand:#0b7fa8;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f181f;--card:#18252f;--ink:#e8f1f6;--line:#2b3c49;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+form,.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+input,select,button{font:inherit;width:100%;min-width:0;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{background:var(--brand);border:0;color:#fff;cursor:pointer}
+.row{border-top:1px solid var(--line);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row span{flex:1 1 200px}.row button,.row select{width:auto}
+[hidden]{display:none!important}
+#receipt{display:none}
+@media print{main{display:none}#receipt{display:block;max-width:280px;margin:auto;color:#000;background:#fff;font:14px monospace;white-space:pre-wrap}body{background:#fff}}
+</style><link rel="icon" type="image/svg+xml" href="favicon.svg"><meta name="theme-color" content="#050507">
+<style>
+@media screen{
+:root{--bg:#050507;--card:rgba(255,255,255,.07);--ink:#fff;--line:rgba(255,255,255,.14);--brand:#38bdf8;color-scheme:dark;--spring:cubic-bezier(.34,1.4,.64,1)}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;background:radial-gradient(50% 35% at 90% 0,rgba(56,189,248,.28),transparent),radial-gradient(45% 35% at 0 60%,rgba(56,189,248,.14),transparent),var(--bg) fixed;min-height:100vh}
+main{padding:16px 16px calc(40px + env(safe-area-inset-bottom))}
+h1{display:flex;justify-content:center;margin:4px 0 20px}h1 img{height:52px;padding:6px 18px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+h3{margin:0 0 12px;font-size:19px;letter-spacing:-.02em}
+section{border-radius:28px;padding:20px;margin-bottom:16px;backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 16px 40px rgba(0,0,0,.45);animation:in .45s var(--spring) backwards}
+input,select,button{min-height:46px;border-radius:99px;padding:10px 16px;font-size:16px}
+input,select{background:rgba(0,0,0,.35)}option{background:#15161b}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+button{background:#fff;color:#050507;font-weight:600;transition:transform .25s var(--spring)}button:active{transform:scale(.93)}button:disabled{opacity:.5}
+#demo,#out{background:var(--card);color:#fff;border:1px solid var(--brand)}
+#stats p{margin:0;padding:14px;border-radius:22px;background:var(--card);border:1px solid var(--line)}#stats b{font-size:21px}
+.row a{color:#fff!important}
+}
+@keyframes in{from{opacity:0;transform:translateY(14px) scale(.98)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<h1><img src="logo.svg" alt="Klin Up"></h1><p id="msg" role="status"></p>
+<section id="login"><form id="loginForm">
+<input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required>
+<button>Sign in</button><button type="button" id="demo">Try the demo</button></form></section>
+<div id="app" hidden>
+<p><button id="out">Sign out</button></p>
+<section id="money"><h3>This month</h3><input type="month" id="month"><div class="grid" id="stats"></div></section>
+<section><h3>New order</h3><form id="orderForm">
+<input name="customer" placeholder="Customer" required><input name="phone" type="tel" placeholder="Phone">
+<input name="items" placeholder="Items"><input name="price" type="number" min="1" placeholder="Price (KSh)" required><button>Add order</button></form>
+<div id="orders"></div></section>
+<section><h3>Expense, loss or walk-in sale</h3><form id="recordForm">
+<select name="type"><option value="expense">Expense</option><option value="loss">Loss</option><option value="sale">Walk-in sale</option></select>
+<input name="cat" placeholder="Category (detergent, rent…)" required><input name="amount" type="number" min="1" placeholder="Amount (KSh)" required>
+<select name="method"><option value="cash">Cash</option><option value="mpesa">M-Pesa</option></select>
+<input name="date" type="date" required><input name="note" placeholder="Note"><button>Save</button></form></section>
+<section id="history"><h3>Records</h3><div id="records"></div></section>
+</div></main><div id="receipt"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const URL_='https://vyupowsgqiiisjkytvhe.supabase.co', KEY='sb_publishable__mnp4O3kQ6s7_DnffnGxNw_XnVw3hV8';
+const sb=window.supabase?window.supabase.createClient(URL_,KEY):null;
+const $=id=>document.getElementById(id), ksh=n=>'KSh '+Math.round(n).toLocaleString();
+const today=()=>new Date(Date.now()+3*36e5).toISOString().slice(0,10); // Nairobi
+const steps=['received','washing','ready','collected'];
+let demo=false, owner=false, data={orders:[],records:[]};
+const el=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e};
+const say=t=>$('msg').textContent=t;
+const check=r=>{if(r.error)throw r.error;return r.data};
+const uid=()=>Date.now()+'-'+Math.random().toString(36).slice(2);
+
+// demo keeps sample data in this browser only; real mode uses Supabase
+function seed(){return{orders:[{id:'o1',customer:'Sample: Amina',phone:'',items:'2 duvets',price:900,status:'washing',paid_method:null}],
+records:[{id:'r1',type:'sale',cat:'Order',amount:1500,method:'mpesa',date:today(),note:'Sample'},{id:'r2',type:'expense',cat:'Detergent',amount:400,method:'cash',date:today(),note:'Sample'}]}}
+function store(){try{localStorage.setItem('laundry-demo',JSON.stringify(data))}catch(e){}}
+async function load(){
+ if(!demo){
+  data.orders=check(await sb.from('orders').select().order('created_at',{ascending:false}).limit(100));
+  data.records=owner?check(await sb.from('records').select().order('date',{ascending:false}).limit(1000)):[];
+ }
+ render();
+}
+async function add(table,row){
+ if(demo){data[table].unshift({id:uid(),status:'received',paid_method:null,...row});store()}
+ else check(await sb.from(table).insert(row));
+}
+async function updateOrder(o,change){
+ if(demo){
+  if(change.paid_method)data.records.unshift({id:uid(),type:'sale',cat:'Order',amount:o.price,method:change.paid_method,date:today(),note:o.customer});
+  Object.assign(o,change);store();
+ }else check(await sb.from('orders').update(change).eq('id',o.id));
+}
+async function run(job){try{say('');await job();await load()}catch(e){say(e.message||'Something went wrong')}}
+
+function render(){
+ $('money').hidden=$('history').hidden=!owner;
+ const rows=data.records.filter(r=>r.date.startsWith($('month').value));
+ const sum=f=>rows.filter(f).reduce((a,r)=>a+Number(r.amount),0);
+ const s=sum(r=>r.type=='sale'),x=sum(r=>r.type=='expense'),l=sum(r=>r.type=='loss');
+ $('stats').replaceChildren(...[['Sales',s],['Expenses',x],['Losses',l],['Profit',s-x-l],['M-Pesa in',sum(r=>r.type=='sale'&&r.method=='mpesa')],['Cash in',sum(r=>r.type=='sale'&&r.method=='cash')]]
+  .map(([k,v])=>{const d=el('p',k);d.append(el('br'),el('b',ksh(v)));return d}));
+ $('orders').replaceChildren(...data.orders.map(o=>{
+  const row=el('div');row.className='row';
+  row.append(el('span',`${o.customer} · ${o.items||'laundry'} · ${ksh(o.price)} ${o.phone||''}`));
+  const st=el('select');st.ariaLabel='Status';st.append(...steps.map(v=>el('option',v)));st.value=o.status;
+  st.onchange=()=>run(()=>updateOrder(o,{status:st.value}));row.append(st);
+  if(o.paid_method)row.append(el('b','Paid: '+o.paid_method));
+  else for(const m of['cash','mpesa']){const b=el('button','Paid '+m);b.onclick=()=>{b.disabled=true;run(()=>updateOrder(o,{paid_method:m}))};row.append(b)}
+  if(o.status=='ready'&&o.phone){
+   const n=o.phone.replace(/\D/g,'').replace(/^0/,'254');
+   const a=el('a','WhatsApp: ready');a.target='_blank';a.rel='noopener';a.style.color='var(--brand)';
+   a.href='https://wa.me/'+n+'?text='+encodeURIComponent(`Hello ${o.customer}, your laundry is ready for collection.`+(o.paid_method?' It is already paid. Thank you!':` Amount due: ${ksh(o.price)}.`));
+   row.append(a)}
+  const pr=el('button','Receipt');pr.onclick=()=>receipt(o);row.append(pr);
+  return row}));
+ $('records').replaceChildren(...rows.map(r=>{
+  const row=el('div');row.className='row';
+  row.append(el('span',`${r.date} · ${r.type} · ${r.cat} · ${ksh(r.amount)} · ${r.method} ${r.note}`));
+  const b=el('button','Delete');
+  b.onclick=()=>{if(b.textContent=='Delete'){b.textContent='Tap to confirm';return}
+   run(async()=>{if(demo){data.records=data.records.filter(y=>y!==r);store()}else check(await sb.from('records').delete().eq('id',r.id))})};
+  row.append(b);return row}));
+}
+function receipt(o){
+ const when=o.created_at?new Date(o.created_at):new Date();
+ $('receipt').textContent=['KLIN UP RECEIPT','',
+  'No: '+String(o.id).slice(0,8).toUpperCase(),'Date: '+when.toLocaleDateString('en-GB',{timeZone:'Africa/Nairobi'}),
+  'Customer: '+o.customer,'Items: '+(o.items||'laundry'),'Total: '+ksh(o.price),
+  o.paid_method?'PAID by '+(o.paid_method=='mpesa'?'M-Pesa':'cash'):'NOT PAID','','Thank you!'].join('\n');
+ window.print();
+}
+function show(){ $('login').hidden=true;$('app').hidden=false }
+async function enter(){
+ const user=check(await sb.auth.getUser()).user;
+ const me=check(await sb.from('staff').select('role').eq('user_id',user.id).maybeSingle());
+ if(!me){await sb.auth.signOut();throw new Error('This account is not on the staff list.')}
+ demo=false;owner=me.role=='owner';show();
+}
+$('loginForm').onsubmit=e=>{e.preventDefault();if(!sb)return say('Could not reach the server.');
+ run(async()=>{check(await sb.auth.signInWithPassword(Object.fromEntries(new FormData(e.target))));await enter();e.target.reset()})};
+$('demo').onclick=()=>{demo=owner=true;try{data=JSON.parse(localStorage.getItem('laundry-demo'))||seed()}catch(e){data=seed()}show();say('Demo mode: sample data, saved on this device only.');render()};
+$('out').onclick=async()=>{if(!demo)await sb.auth.signOut();location.reload()};
+for(const [form,table] of [['orderForm','orders'],['recordForm','records']])
+ $(form).onsubmit=e=>{e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;
+  const row=Object.fromEntries(new FormData(f));for(const k of['price','amount'])if(k in row)row[k]=Number(row[k]);
+  run(async()=>{await add(table,row);f.reset();f.elements.date&&(f.elements.date.value=today())}).finally(()=>b.disabled=false)};
+$('month').value=today().slice(0,7);$('recordForm').elements.date.value=today();$('month').onchange=render;
+if(sb)sb.auth.getSession().then(({data:d})=>{if(d.session)run(enter)});
+</script></body></html>
